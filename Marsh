@@ -1,0 +1,124 @@
+-- =========================
+-- SECOND AUTOFARM (Full Cooking Loop)
+-- =========================
+
+-- Toggle
+getgenv().Autofarm2 = false
+
+AutofarmTab:AddToggle({
+    Name = "Enable Second Autofarm",
+    Default = false,
+    Callback = function(value)
+        getgenv().Autofarm2 = value
+    end
+})
+
+-- Tween CFrames
+local AF2_BuyProductsCFrame = CFrame.new(
+    510.777802, 3.58721113, 599.18573,
+    0.48896578, -1.3676507e-08, 0.872302949,
+    2.42354457e-08, 1, 2.09354312e-09,
+    -0.872302949, 2.01169801e-08, 0.48896578
+)
+
+local AF2_BuyHouseCFrame = CFrame.new(
+    1108.23315, 10.7941904, 451.818634,
+    0.813569009, -1.11406401e-07, -0.581468344,
+    7.41219566e-08, 1, -8.78862494e-08,
+    0.581468344, 2.84019563e-08, 0.813569009
+)
+
+local AF2_CookingPotCFrame = CFrame.new(
+    1142.4928, 10.1050663, 452.598419,
+    -0.0128587829, 2.57562027e-10, -0.999917328,
+    1.15452472e-07, 1, -1.22711774e-09,
+    0.999917328, -1.15458704e-07, -0.0128587829
+)
+
+-- Proximity Prompts
+local AF2_HousePrompt = workspace:WaitForChild("Map"):WaitForChild("APTS"):WaitForChild("WH1"):WaitForChild("Board"):WaitForChild("backboard"):WaitForChild("ProximityPrompt")
+local AF2_CookPrompt = workspace:WaitForChild("Map"):WaitForChild("Houses"):WaitForChild("WH1"):WaitForChild("Interior"):WaitForChild("Cooking Pot"):WaitForChild("Attachment"):WaitForChild("ProximityPrompt")
+local AF2_NPCPrompt = workspace:WaitForChild("Folders"):WaitForChild("NPCs"):WaitForChild("Lamont Bell"):WaitForChild("UpperTorso"):WaitForChild("ProximityPrompt")
+
+-- Item names in order for cooking
+local AF2_Items = {"Water", "Sugar Block Bag", "Gelatin", "Empty Bag", "Small Marshmallow Bag"} -- last can be Medium or Large later
+
+-- =========================
+-- AUTOFARM2 LOOP
+-- =========================
+task.spawn(function()
+    local running2 = false
+    while true do
+        if getgenv().Autofarm2 and not running2 then
+            running2 = true
+
+            -- 1️⃣ Tween to Buy Products
+            local tweenProducts = TweenService:Create(hrp, tweenToStartInfo, {CFrame = AF2_BuyProductsCFrame})
+            tweenProducts:Play()
+            while tweenProducts.PlaybackState ~= Enum.PlaybackState.Completed do
+                if not getgenv().Autofarm2 then tweenProducts:Cancel() break end
+                task.wait()
+            end
+            if not getgenv().Autofarm2 then running2 = false continue end
+
+            -- Wait briefly and fire house prox
+            task.wait(0.02)
+            fireproximityprompt(AF2_HousePrompt, 0)
+            if not getgenv().Autofarm2 then running2 = false continue end
+
+            -- 2️⃣ Tween to Cooking Pot
+            local tweenPot = TweenService:Create(hrp, tweenToTargetInfo, {CFrame = AF2_CookingPotCFrame})
+            tweenPot:Play()
+            while tweenPot.PlaybackState ~= Enum.PlaybackState.Completed do
+                if not getgenv().Autofarm2 then tweenPot:Cancel() break end
+                task.wait()
+            end
+            if not getgenv().Autofarm2 then running2 = false continue end
+
+            -- 3️⃣ Fire cooking prox for each item
+            local cookTimes = {20, 20, 20, 61} -- seconds to wait before each prox
+            for i, item in ipairs(AF2_Items) do
+                if not getgenv().Autofarm2 then break end
+                -- Grab the item (like crate)
+                local backpack = player:FindFirstChild("Backpack")
+                if backpack then
+                    local obj = backpack:FindFirstChild(item)
+                    if obj then
+                        obj.Parent = char
+                        task.wait(0.1)
+                    end
+                end
+                -- Fire cook proximity
+                fireproximityprompt(AF2_CookPrompt, 0)
+                task.wait(cookTimes[i] or 0.2) -- wait 20s or 61s for last item
+            end
+            if not getgenv().Autofarm2 then running2 = false continue end
+
+            -- 4️⃣ Tween back to Buy Products for marshmallow bag
+            local tweenReturn = TweenService:Create(hrp, tweenToStartInfo, {CFrame = AF2_BuyProductsCFrame})
+            tweenReturn:Play()
+            while tweenReturn.PlaybackState ~= Enum.PlaybackState.Completed do
+                if not getgenv().Autofarm2 then tweenReturn:Cancel() break end
+                task.wait()
+            end
+            if not getgenv().Autofarm2 then running2 = false continue end
+
+            -- Grab marshmallow bag
+            local backpack = player:FindFirstChild("Backpack")
+            if backpack then
+                for _, name in ipairs({"Small Marshmallow Bag", "Medium Marshmallow Bag", "Large Marshmallow Bag"}) do
+                    local bag = backpack:FindFirstChild(name)
+                    if bag then
+                        bag.Parent = char
+                        break
+                    end
+                end
+            end
+            -- Fire NPC prox to reset loop
+            fireproximityprompt(AF2_NPCPrompt, 0)
+
+            running2 = false
+        end
+        task.wait(0.1)
+    end
+end)
